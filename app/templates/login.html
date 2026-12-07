@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block title %}Log in{% endblock %}
+{% block mainclass %}login-wrap{% endblock %}
+{% block content %}
+<div class="login-card">
+  <div class="emblem big">⚖</div>
+  <h1>Legal AI Assistant</h1>
+  <p class="muted">Government of Jharkhand</p>
+  <form method="post" action="/login">
+    <label>User ID <input name="username" required autofocus autocomplete="username"></label>
+    <label>Password <input name="password" type="password" required autocomplete="current-password"></label>
+    <button class="btn primary wide">Log in</button>
+  </form>
+  <p class="muted small">Runs entirely on this computer. No case data leaves the office.</p>
+</div>
+{% endblock %}

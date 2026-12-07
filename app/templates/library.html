@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Legal library{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Legal library</h1>
+  <a class="btn" href="/library/search">Test the search</a>
+</div>
+<p class="muted">Acts, Rules, circulars, notifications, judgments and past replies. The AI can only cite what is here.
+  Mark old circulars <b>Superseded</b> instead of deleting them; superseded documents are not used for new drafts.</p>
+
+{% if user.role in ("admin", "advocate") %}
+<details class="card" {% if not docs %}open{% endif %}>
+  <summary><b>+ Add a document</b></summary>
+  <form method="post" action="/library/upload" enctype="multipart/form-data" class="form-grid">
+    <label class="span2">File (PDF, Word, text or scanned image) * <input type="file" name="file" required></label>
+    <label>Title * <input name="title" required placeholder="Jharkhand Pension Rules"></label>
+    <label>Type *
+      <select name="doc_type">{% for t in doc_types %}<option>{{ t }}</option>{% endfor %}</select></label>
+    <label>Number <input name="number" placeholder="Circular / memo / case number"></label>
+    <label>Date <input name="doc_date" type="date"></label>
+    <label>Issuing authority / court <input name="authority" placeholder="Cooperative Department / High Court"></label>
+    <label>Subject <input name="subject" placeholder="Pension, Promotion…"></label>
+    <label>Status
+      <select name="status">{% for s in statuses %}<option>{{ s }}</option>{% endfor %}</select></label>
+    <label>Language
+      <select name="language"><option>English</option><option>Hindi</option><option>Hindi + English</option></select></label>
+    <label>Applies to
+      <select name="department_id">
+        <option value="">All departments</option>
+        {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+      </select></label>
+    <div class="span2"><button class="btn primary">Add to library</button></div>
+  </form>
+</details>
+{% endif %}
+
+{% if jobs %}
+<div class="card small">
+  <b>Recent uploads</b>
+  {% for jid, j in jobs.items()|reverse %}
+  <div class="job"><span>{{ j.started }}</span> {{ j.title }} — <b class="{% if j.state.startswith('Failed') %}warn-text{% endif %}">{{ j.state }}</b></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<form class="filters" method="get">
+  <input name="q" value="{{ q }}" placeholder="Title, number or subject">
+  <select name="doc_type"><option value="">All types</option>{% for t in doc_types %}<option {% if t == doc_type %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+  <select name="dept"><option value="">All</option><option value="all" {% if dept == "all" %}selected{% endif %}>Common to all departments</option>
+    {% for d in departments %}<option value="{{ d.id }}" {% if dept == d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+  <button class="btn">Filter</button>
+</form>
+
+<table class="grid">
+  <thead><tr><th>Document</th><th>Type</th><th>Date</th><th>Subject</th><th>Applies to</th><th>Chunks</th><th>Status</th>{% if user.role in ("admin", "advocate") %}<th></th>{% endif %}</tr></thead>
+  <tbody>
+  {% for d in docs %}
+  <tr>
+    <td><b>{{ d.title }}</b>{% if d.number %}<div class="muted small">No. {{ d.number }}</div>{% endif %}
+      {% if d.superseded_by %}<div class="small warn-text">Superseded by: {{ d.superseded_by }}</div>{% endif %}</td>
+    <td>{{ d.doc_type }}</td>
+    <td class="small">{{ d.doc_date or "—" }}</td>
+    <td>{{ d.subject or "—" }}</td>
+    <td class="small">{{ d.department_name or "All" }}</td>
+    <td>{{ d.n_chunks }}</td>
+    <td><span class="badge {% if d.status == 'In force' %}s-approved{% elif d.status == 'Superseded' %}s-error{% else %}s-under-review{% endif %}">{{ d.status }}</span></td>
+    {% if user.role in ("admin", "advocate") %}
+    <td class="nowrap">
+      <form method="post" action="/library/{{ d.id }}/status" class="inline-form">
+        <select name="status">{% for s in statuses %}<option {% if s == d.status %}selected{% endif %}>{{ s }}</option>{% endfor %}</select>
+        <input name="superseded_by" placeholder="replaced by…" value="{{ d.superseded_by or '' }}" size="10">
+        <button class="btn sm">Save</button>
+      </form>
+      {% if user.role == "admin" %}
+      <form method="post" action="/library/{{ d.id }}/delete" class="inline-form" onsubmit="return confirm('Delete this document from the library?')">
+        <button class="btn sm danger">Delete</button></form>
+      {% endif %}
+    </td>
+    {% endif %}
+  </tr>
+  {% else %}
+  <tr><td colspan="8" class="empty">No documents yet.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

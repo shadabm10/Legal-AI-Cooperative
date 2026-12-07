@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}Legal AI Assistant{% endblock %} · Govt. of Jharkhand</title>
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+{% if user %}
+<header class="topbar">
+  <div class="brand">
+    <span class="emblem">⚖</span>
+    <div>
+      <strong>Legal AI Assistant</strong>
+      <small>Government of Jharkhand · {{ user.department_name or "All departments" }}</small>
+    </div>
+  </div>
+  <nav>
+    <a href="/dashboard">Cases</a>
+    <a href="/cases/new">New case</a>
+    <a href="/library">Legal library</a>
+    <a href="/library/search">Search</a>
+    {% if user.role in ("admin", "advocate") %}<a href="/evaluation">Evaluation</a>{% endif %}
+    {% if user.role == "admin" %}<a href="/users">Users</a>{% endif %}
+  </nav>
+  <div class="who">{{ user.full_name or user.username }} <span class="role">{{ user.role }}</span>
+    <a href="/logout">Log out</a></div>
+</header>
+{% endif %}
+<main class="{% block mainclass %}container{% endblock %}">
+  {% if flash %}<div class="flash {{ flash.kind }}">{{ flash.msg }}</div>{% endif %}
+  {% block content %}{% endblock %}
+</main>
+<footer class="foot">AI drafts are suggestions only. Every reply must be verified and approved by a government advocate before use.
+  · Model: {{ config.LLM_MODEL }} (local, via Ollama) · OCR: {{ "Tesseract " ~ config.TESSERACT_LANG if config.OCR_MODE in ("tesseract", "auto") else config.OCR_MODE }}</footer>
+{% block scripts %}{% endblock %}
+</body>
+</html>

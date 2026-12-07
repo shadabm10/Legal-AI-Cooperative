@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Cases{% endblock %}
+{% block content %}
+<div class="page-head">
+  <h1>Cases</h1>
+  <a class="btn primary" href="/cases/new">+ Register new case</a>
+</div>
+
+{% if not ollama.ok %}
+<div class="flash error">Ollama is not running. Start Ollama from the Start menu, then refresh this page.</div>
+{% elif not ollama.llm or not ollama.embed %}
+<div class="flash error">Missing model(s):
+  {% if not ollama.llm %}<code>ollama pull {{ config.LLM_MODEL }}</code>{% endif %}
+  {% if not ollama.embed %}<code>ollama pull {{ config.EMBED_MODEL }}</code>{% endif %}
+  — run in PowerShell, then refresh.</div>
+{% endif %}
+{% if config.OCR_MODE != "off" and ocr_state.error %}
+<div class="flash warn">Scanned documents: {{ ocr_state.error }}
+  {% if config.OCR_MODE == "tesseract" %}Until this is fixed, scanned PDFs and images cannot be read (typed PDFs and Word files work).{% endif %}</div>
+{% endif %}
+{% if n_docs == 0 %}
+<div class="flash warn">The legal library is empty. <a href="/library">Add rules, circulars and judgments</a> so the AI has something to cite.</div>
+{% endif %}
+
+<div class="stats">
+  {% for s in ["Registered", "Generating", "Draft ready", "Under review", "Approved", "Error"] %}
+  <a class="stat {% if status == s %}active{% endif %}" href="/dashboard?status={{ s }}">
+    <b>{{ counts.get(s, 0) }}</b><span>{{ s }}</span></a>
+  {% endfor %}
+  <a class="stat {% if not status %}active{% endif %}" href="/dashboard"><b>{{ cases|length if not status else "·" }}</b><span>All</span></a>
+</div>
+
+<form class="filters" method="get">
+  <input name="q" value="{{ q }}" placeholder="Search case no., petitioner, subject">
+  <input type="hidden" name="status" value="{{ status }}">
+  <button class="btn">Search</button>
+</form>
+
+<table class="grid">
+  <thead><tr><th>Case no.</th><th>Petitioner</th><th>Subject</th><th>Department</th><th>Paras</th><th>Status</th><th>Registered</th></tr></thead>
+  <tbody>
+  {% for c in cases %}
+  <tr onclick="location.href='/cases/{{ c.id }}'" class="clickable">
+    <td><a href="/cases/{{ c.id }}">{{ c.case_no }}</a><div class="muted small">{{ c.title or "" }}</div></td>
+    <td>{{ c.petitioner or "—" }}</td>
+    <td>{{ c.subject or "—" }}</td>
+    <td>{{ c.department_name }}</td>
+    <td>{{ c.n_paras or "—" }}</td>
+    <td><span class="badge s-{{ c.status|lower|replace(' ', '-') }}">{{ c.status }}</span></td>
+    <td class="muted small">{{ c.created_at[:10] }}</td>
+  </tr>
+  {% else %}
+  <tr><td colspan="7" class="empty">No cases yet. <a href="/cases/new">Register the first case</a>.</td></tr>
+  {% endfor %}
+  </tbody>
+</table>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Search the library{% endblock %}
+{% block content %}
+<h1>Search the legal library</h1>
+<p class="muted">Use this to check that the right rule or circular is found for a question, before blaming the AI model.</p>
+<form class="filters" method="get">
+  <input name="q" value="{{ q }}" placeholder="e.g. pension counted from date of regular appointment" style="flex:1">
+  <select name="dept"><option value="">My department</option>
+    {% for d in departments %}<option value="{{ d.id }}" {% if dept == d.id|string %}selected{% endif %}>{{ d.name }}</option>{% endfor %}</select>
+  <button class="btn primary">Search</button>
+</form>
+{% if error %}<div class="flash error">{{ error }}</div>{% endif %}
+{% for r in results %}
+<div class="card src">
+  <div><b>{{ loop.index }}.</b> {{ r.doc_type }}{% if r.number %}, No. {{ r.number }}{% endif %} — <b>{{ r.title }}</b>
+    {% if r.doc_date %}<span class="muted">({{ r.doc_date }})</span>{% endif %}
+    <span class="badge {% if r.status == 'In force' %}s-approved{% else %}s-under-review{% endif %}">{{ r.status }}</span>
+    <span class="muted small">match {{ r.similarity }}</span></div>
+  <div class="excerpt">{{ r.text }}</div>
+</div>
+{% else %}{% if q %}<p class="muted">No results.</p>{% endif %}{% endfor %}
+{% endblock %}

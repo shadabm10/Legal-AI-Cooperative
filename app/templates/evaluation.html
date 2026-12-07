@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% block title %}Evaluation{% endblock %}
+{% block content %}
+<h1>Evaluation summary</h1>
+<p class="muted">Built from the advocates' paragraph scores. Use this for the Stage 6 evaluation report.</p>
+<div class="stats">
+  <div class="stat"><b>{{ total }}</b><span>Paragraphs drafted</span></div>
+  <div class="stat"><b>{{ scored }}</b><span>Scored by advocates</span></div>
+  <div class="stat"><b>{{ usable_pct if usable_pct is not none else "—" }}{% if usable_pct is not none %}%{% endif %}</b><span>Usable (as is + with edits)</span></div>
+  <div class="stat"><b>{{ made_up }}</b><span>Paragraphs with a possible made-up citation</span></div>
+  <div class="stat"><b>{{ edited }}</b><span>Paragraphs edited by reviewer</span></div>
+</div>
+<table class="grid narrow">
+  <thead><tr><th>Advocate score</th><th>Paragraphs</th><th>Share of scored</th></tr></thead>
+  <tbody>
+  {% for k in ["Usable as is", "Usable with edits", "Rewrite needed"] %}
+  <tr><td>{{ k }}</td><td>{{ scores[k] }}</td><td>{{ ((100 * scores[k] / scored)|round|int ~ "%") if scored else "—" }}</td></tr>
+  {% endfor %}
+  <tr class="muted"><td>Not scored yet</td><td>{{ scores["Not scored"] }}</td><td></td></tr>
+  </tbody>
+</table>
+{% endblock %}

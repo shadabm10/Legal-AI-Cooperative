@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% block title %}New case{% endblock %}
+{% block content %}
+<h1>Register a new case</h1>
+<form method="post" action="/cases/new" enctype="multipart/form-data" class="card form-grid">
+  <label>Case number * <input name="case_no" required placeholder="W.P.(S) No. 1234 of 2026"></label>
+  <label>Subject
+    <select name="subject">
+      <option value="">— select —</option>
+      {% for s in ["Pension", "Promotion", "Seniority", "Regularisation", "Pay fixation", "Transfer / Posting", "Disciplinary proceeding", "Cooperative society matter", "Other"] %}
+      <option>{{ s }}</option>{% endfor %}
+    </select></label>
+  <label>Short title <input name="title" placeholder="e.g. Claim for promotion to Assistant Registrar"></label>
+  <label>Petitioner <input name="petitioner" placeholder="Name of petitioner"></label>
+  <label>Respondent(s) <input name="respondent" value="The State of Jharkhand & Ors."></label>
+  <label>Court <input name="court" value="High Court of Jharkhand at Ranchi"></label>
+  <label>Date of filing / notice <input name="filing_date" type="date"></label>
+  {% if user.role == "admin" %}
+  <label>Department *
+    <select name="department_id" required>
+      {% for d in departments %}<option value="{{ d.id }}">{{ d.name }}</option>{% endfor %}
+    </select></label>
+  {% endif %}
+  <label class="span2">Petition file (PDF, Word, or scanned image)
+    <input type="file" name="petition_file" accept=".pdf,.docx,.txt,.png,.jpg,.jpeg,.tif,.tiff"></label>
+  <label class="span2">…or paste the petition text
+    <textarea name="petition_text" rows="8" placeholder="1. That the petitioner was appointed..."></textarea></label>
+  <label class="span2">Notes for the drafter <textarea name="notes" rows="2"></textarea></label>
+  <div class="span2"><button class="btn primary">Register case</button>
+    <span class="muted small">Scanned files are read with OCR (Hindi + English). This can take a few minutes.</span></div>
+</form>
+{% endblock %}

@@ -1,0 +1,151 @@
+{% extends "base.html" %}
+{% block title %}{{ case.case_no }}{% endblock %}
+{% block content %}
+{% set locked = case.status == "Approved" %}
+{% set busy = case.status in ("Generating", "Reading petition") %}
+
+<div class="page-head">
+  <div>
+    <a class="muted small" href="/dashboard">← All cases</a>
+    <h1>{{ case.case_no }} <span class="badge s-{{ case.status|lower|replace(' ', '-') }}">{{ case.status }}</span></h1>
+    <p class="muted">{{ case.title or "" }}</p>
+  </div>
+  <div class="actions">
+    {% if not locked %}
+    <form method="post" action="/cases/{{ case.id }}/generate"
+          onsubmit="return {{ 'confirm(\'This replaces the current draft and any edits. Continue?\')' if paras else 'true' }}">
+      <button class="btn primary" {% if busy %}disabled{% endif %}>{{ "Re-generate draft" if paras else "Generate draft" }}</button>
+    </form>
+    {% endif %}
+    {% if paras %}<a class="btn" href="/cases/{{ case.id }}/export">Download Word</a>{% endif %}
+    {% if paras and not locked and user.role in ("admin", "advocate") %}
+    <form method="post" action="/cases/{{ case.id }}/approve"><button class="btn good">Approve reply</button></form>
+    {% endif %}
+    {% if locked and user.role in ("admin", "advocate") %}
+    <form method="post" action="/cases/{{ case.id }}/reopen"><button class="btn">Re-open for edits</button></form>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card meta">
+  <div><span>Petitioner</span>{{ case.petitioner or "—" }}</div>
+  <div><span>Respondent</span>{{ case.respondent or "—" }}</div>
+  <div><span>Court</span>{{ case.court or "—" }}</div>
+  <div><span>Subject</span>{{ case.subject or "—" }}</div>
+  <div><span>Department</span>{{ case.department_name }}</div>
+  <div><span>Registered by</span>{{ case.created_by_name or "—" }} · {{ case.created_at[:10] }}</div>
+  {% if locked %}<div><span>Approved by</span>{{ case.approved_by_name }} · {{ case.approved_at[:10] }}</div>{% endif %}
+</div>
+
+{% if busy or case.status == "Error" %}
+<div class="card progress {% if case.status == 'Error' %}err{% endif %}" id="progress">
+  {% if busy %}<div class="spinner"></div>{% endif %}
+  <div><b>{{ case.status }}</b><div id="progress-text">{{ case.progress or "" }}</div></div>
+</div>
+{% endif %}
+
+{% if not paras %}
+<section class="card">
+  <h2>Petition text</h2>
+  <p class="muted small">Check the text (especially after OCR) and correct it if needed. The AI replies to each numbered paragraph.</p>
+  <form method="post" action="/cases/{{ case.id }}/text">
+    <textarea name="petition_text" rows="18" class="mono" {% if busy %}readonly{% endif %}>{{ case.petition_text or "" }}</textarea>
+    <div class="row"><button class="btn" {% if busy %}disabled{% endif %}>Save text</button>
+      <span class="muted small">{{ preview|length }} paragraph(s) detected.</span></div>
+  </form>
+  {% if preview %}
+  <details><summary>Preview detected paragraphs</summary>
+    <ol class="preview">{% for no, t in preview %}<li value="{{ no }}">{{ t[:220] }}{% if t|length > 220 %}…{% endif %}</li>{% endfor %}</ol>
+  </details>
+  {% endif %}
+</section>
+{% else %}
+
+<form method="post" action="/cases/{{ case.id }}/review" id="review">
+  <div class="sticky-bar">
+    <b>Para-wise draft reply</b>
+    <span class="muted small">{{ paras|length }} paragraphs · edit the reply, choose a score for each paragraph, then save.</span>
+    {% if not locked %}<button class="btn primary">Save review</button>{% endif %}
+  </div>
+
+  {% for p in paras %}
+  {% set flags = p.flags|fromjson %}
+  {% set refs = p.refs|fromjson %}
+  {% set retrieved = p.retrieved|fromjson %}
+  <article class="para card" id="para-{{ p.para_no }}">
+    <div class="para-left">
+      <div class="para-no">Para {{ p.para_no }}</div>
+      <div class="petition">{{ p.petition_text }}</div>
+      {% if p.issue %}<div class="issue"><span>Issue</span>{{ p.issue }}</div>{% endif %}
+    </div>
+    <div class="para-right">
+      {% if p.draft_text is none %}
+        <div class="muted">Waiting to be drafted…</div>
+      {% else %}
+      <div class="row">
+        <label class="inline">Stance
+          <select name="stance_{{ p.id }}" {% if locked %}disabled{% endif %}>
+            <option value=""></option>
+            {% for s in stances %}<option {% if p.stance == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select></label>
+      </div>
+      <textarea name="final_{{ p.id }}" rows="7" {% if locked %}readonly{% endif %}>{{ p.final_text or "" }}</textarea>
+      {% if p.final_text != p.draft_text %}<details class="small"><summary>Show original AI draft</summary><div class="orig">{{ p.draft_text }}</div></details>{% endif %}
+
+      {% if refs %}<div class="refs"><span>Cited</span>
+        {% for r in refs %}<div><b>[{{ r.id }}]</b> {{ r.label }}{% if r.status != "In force" %} <em class="warn-text">({{ r.status }})</em>{% endif %}</div>{% endfor %}
+      </div>{% endif %}
+
+      {% for f in flags %}
+        <div class="flag {% if f.startswith('Check:') %}info{% endif %}">{{ f }}</div>
+      {% endfor %}
+
+      {% if retrieved %}
+      <details class="small"><summary>Library documents retrieved ({{ retrieved|length }})</summary>
+        {% for r in retrieved %}
+        <div class="src"><b>[{{ r.id }}]</b> {{ r.label }} <span class="muted">match {{ r.similarity }}</span>
+          <div class="excerpt">{{ r.excerpt }}…</div></div>
+        {% endfor %}
+      </details>
+      {% endif %}
+
+      <div class="review-row">
+        <label class="inline">Advocate score
+          <select name="score_{{ p.id }}" {% if locked %}disabled{% endif %}>
+            <option value="">— not scored —</option>
+            {% for s in ["Usable as is", "Usable with edits", "Rewrite needed"] %}
+            <option {% if p.review_score == s %}selected{% endif %}>{{ s }}</option>{% endfor %}
+          </select></label>
+        <input name="comment_{{ p.id }}" value="{{ p.review_comment or '' }}" placeholder="Comment: wrong rule, missing fact, made-up citation…" {% if locked %}readonly{% endif %}>
+      </div>
+      {% endif %}
+    </div>
+  </article>
+  {% endfor %}
+  {% if not locked %}<div class="row end"><button class="btn primary">Save review</button></div>{% endif %}
+</form>
+
+<details class="card">
+  <summary>Petition text</summary>
+  <pre class="mono small">{{ case.petition_text }}</pre>
+</details>
+{% endif %}
+{% endblock %}
+
+{% block scripts %}
+{% if busy %}
+<script>
+  const start = "{{ case.status }}";
+  async function poll() {
+    try {
+      const r = await fetch("/cases/{{ case.id }}/status");
+      const s = await r.json();
+      document.getElementById("progress-text").textContent = s.progress || "";
+      if (s.status !== start) { location.reload(); return; }
+    } catch (e) {}
+    setTimeout(poll, 3000);
+  }
+  poll();
+</script>
+{% endif %}
+{% endblock %}
